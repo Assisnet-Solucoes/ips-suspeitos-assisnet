@@ -1,0 +1,44 @@
+# Junta a lista da equipe (botnet-list-manual) com a lista do SOC (botnet-list-soc)
+# e grava o resultado em botnet-list-assisnet, que e a lista lida pelos firewalls.
+# NAO editar botnet-list-assisnet a mao: ela e regravada a cada alteracao das outras duas.
+name: Juntar listas de botnet
+
+on:
+  push:
+    branches: [main]
+    paths: [botnet-list-manual, botnet-list-soc, .github/workflows/juntar-botnet.yml]
+  workflow_dispatch:
+  schedule:
+    - cron: "17 * * * *"   # rede de seguranca: confere de hora em hora
+
+concurrency:
+  group: juntar-botnet
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  juntar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Juntar e publicar
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898299+github-actions[bot]@users.noreply.github.com"
+          for tentativa in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 .github/scripts/juntar_botnet.py
+            if git diff --quiet -- botnet-list-assisnet; then
+              echo "Lista final ja esta em dia."; exit 0
+            fi
+            git add botnet-list-assisnet
+            git commit -q -m "Juncao automatica: botnet-list-manual + botnet-list-soc"
+            if git push -q origin HEAD:main; then echo "Lista final publicada."; exit 0; fi
+            echo "Conflito ao publicar (tentativa $tentativa), tentando de novo."; sleep 7
+          done
+          exit 1

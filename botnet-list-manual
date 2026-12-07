@@ -1,0 +1,4 @@
+# Lista da EQUIPE: um IP ou rede (ex.: 1.2.3.0/24) por linha, abaixo destas linhas.
+# Estes IPs NAO expiram e a limpeza automatica do SOC nao mexe aqui.
+# O firewall le a botnet-list-assisnet, montada sozinha juntando esta lista com a botnet-list-soc.
+# Nao edite a botnet-list-assisnet nem a botnet-list-soc.
