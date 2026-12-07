@@ -1,6 +1,6 @@
 """Junta botnet-list-manual (equipe) e botnet-list-soc (automacao do SOC) em botnet-list-assisnet.
 
-- Aceita IP ou rede (CIDR), um por linha; linha vazia e linha comecando com # sao ignoradas.
+- Aceita so IP individual, um por linha (faixa CIDR e ignorada: o SonicWall nao aceita); linha vazia e linha comecando com # sao ignoradas.
 - Linha invalida e ignorada e aparece como aviso no log da Action (a lista final nunca recebe lixo).
 - Sem repetidos, em ordem numerica, fim de linha LF sem quebra no final (mesmo formato que a lista sempre teve).
 - Se a lista do SOC sumir ou a juncao ficar vazia, falha sem gravar nada.
@@ -25,13 +25,14 @@ def ler(caminho, obrigatorio):
         if not v or v.startswith("#"):
             continue
         try:
-            r = ipaddress.ip_network(v, strict=False)
+            r = ipaddress.ip_address(v)
         except ValueError:
-            print(f"::warning file={caminho},line={n}::linha ignorada, nao e IP nem rede: {v!r}")
+            # a lista de botnet do SonicWall so aceita IP individual: faixa (CIDR) tambem cai aqui
+            print(f"::warning file={caminho},line={n}::linha ignorada, nao e um IP individual (faixa de rede nao e aceita pelo firewall): {v!r}")
             continue
-        if not r.is_global or r.prefixlen < 16 + (r.version == 6) * 16:
-            # IP interno/reservado ou faixa grande demais derrubaria a rede do proprio cliente
-            print(f"::warning file={caminho},line={n}::linha ignorada, IP interno/reservado ou faixa grande demais: {v!r}")
+        if not r.is_global:
+            # IP interno/reservado derrubaria a rede do proprio cliente
+            print(f"::warning file={caminho},line={n}::linha ignorada, IP interno/reservado: {v!r}")
             continue
         redes.append(r)
     return redes
@@ -44,9 +45,9 @@ if not todos:
 
 
 def texto(r):
-    return str(r.network_address) if r.prefixlen == r.max_prefixlen else str(r)
+    return str(r)
 
 
-ordenados = sorted(todos, key=lambda r: (r.version, int(r.network_address), r.prefixlen))
+ordenados = sorted(todos, key=lambda r: (r.version, int(r)))
 FINAL.write_bytes("\n".join(texto(r) for r in ordenados).encode("ascii"))
 print(f"manual={len(manual)} soc={len(soc)} final={len(ordenados)}")
